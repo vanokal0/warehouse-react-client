@@ -32,6 +32,13 @@ Configured via `.env` (git-ignored, never commit it or its values):
 
 Tests inject `VITE_BACKEND_API_URL=http://test.local/api` via `vite.config.ts`; tests that depend on `VITE_GUEST_APP_BASE_URL` set it with `vi.stubEnv` (a local `.env.local` is otherwise loaded by Vitest).
 
+## CI/CD (Laboratory Work 4)
+
+- CI: `.github/workflows/ci.yml` (lint `--max-warnings 0`, `tsc -b`, Vitest + coverage, build). Its `dist` artifact is built with a placeholder API URL and is never deployed.
+- CD: Railway project `wms-lab4-test` (environment `production`), service `warehouse-web-test` → https://warehouse-web-test-production.up.railway.app. Railway's GitHub integration (branch `master`, **Wait for CI**) builds the `Dockerfile` from the commit with the service variables `VITE_BACKEND_API_URL=https://warehouse-backend-test-production.up.railway.app/api` and `VITE_GUEST_APP_BASE_URL=https://warehouse-web-test-production.up.railway.app`. No deploy tokens; PR deploys off. The TEST backend's `CORS_ALLOWED_ORIGINS` contains the web origin.
+- `.github/workflows/web-smoke-test.yml` runs on Railway's `deployment_status`: waits until `/version.json` (written by the Dockerfile from `RAILWAY_GIT_COMMIT_SHA`) reports the deployed commit, then runs read-only checks (`.github/scripts/web-smoke-test.sh`).
+- Never touch the `spotpointer-poc` project (`warehouse-web`, deployed manually with `railway up`).
+
 ## Project structure
 
 ```

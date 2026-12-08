@@ -1,0 +1,75 @@
+name: Frontend TEST smoke test
+
+# Railway (GitHub integration, branch master, "Wait for CI" on) deploys warehouse-web-test only after Frontend CI
+# succeeds, building the Dockerfile with the TEST service variables, and reports the result as a GitHub deployment.
+# This workflow verifies that deployment with read-only checks. It never deploys anything itself.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-test-smoke-${{ github.event.deployment.id }}
+  cancel-in-progress: false
+
+env:
+  RAILWAY_GITHUB_ENVIRONMENT: wms-lab4-test / production
+  RAILWAY_ENVIRONMENT_ID: c957d478-46f8-4a24-a467-32a7757ccc99
+  WEB_URL: https://warehouse-web-test-production.up.railway.app
+  BACKEND_API_URL: https://warehouse-backend-test-production.up.railway.app/api
+
+jobs:
+  smoke-test:
+    name: Smoke test Railway TEST frontend
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.creator.login == 'railway-app[bot]' &&
+      github.event.deployment.environment == 'wms-lab4-test / production' &&
+      github.event.deployment.payload.environmentId == 'c957d478-46f8-4a24-a467-32a7757ccc99'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout deployed commit
+        uses: actions/checkout@v7
+
+      # Waits until version.json reports this commit, so the checks never hit the previous deployment.
+      - name: Read-only smoke checks
+        env:
+          DEPLOYED_SHA: ${{ github.event.deployment.sha }}
+        run: bash .github/scripts/web-smoke-test.sh "$WEB_URL" "$BACKEND_API_URL" "$DEPLOYED_SHA"
+
+      - name: Deployment summary
+        if: ${{ always() }}
+        env:
+          DEPLOYED_SHA: ${{ github.event.deployment.sha }}
+          LOG_URL: ${{ github.event.deployment_status.log_url }}
+        run: |
+          {
+            echo "### Railway TEST deployment"
+            echo "- Environment: \`$RAILWAY_GITHUB_ENVIRONMENT\`"
+            echo "- Commit: \`$DEPLOYED_SHA\`"
+            echo "- Frontend: $WEB_URL"
+            echo "- Backend API: $BACKEND_API_URL"
+            echo "- Railway: $LOG_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deployment-failed:
+    name: Report failed Railway TEST deployment
+    if: >-
+      (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') &&
+      github.event.deployment.creator.login == 'railway-app[bot]' &&
+      github.event.deployment.environment == 'wms-lab4-test / production'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail
+        env:
+          DEPLOYED_SHA: ${{ github.event.deployment.sha }}
+          STATE: ${{ github.event.deployment_status.state }}
+          LOG_URL: ${{ github.event.deployment_status.log_url }}
+        run: |
+          echo "::error::Railway TEST deployment of $DEPLOYED_SHA ended with state $STATE ($LOG_URL)"
+          exit 1
+
+
