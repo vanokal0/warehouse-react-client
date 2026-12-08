@@ -1,0 +1,158 @@
+# CI for the WMS + SpotPointer React frontend (Laboratory Work 4, CI-2).
+# Static analysis, Vitest with coverage and a production build verification. No deployment happens here.
+name: Frontend CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned Node.js 22 LTS. jsdom 30 requires >= 22.22.2; matches the node:22 Docker build stage.
+  NODE_VERSION: "22.23.5"
+  ARTIFACT_RETENTION_DAYS: 14
+
+jobs:
+  static-analysis:
+    name: Lint & type check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint (zero warnings allowed)
+        run: npx eslint . --max-warnings 0
+
+      - name: TypeScript type check
+        run: npx tsc -b
+
+  test:
+    name: Vitest + coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run tests with coverage
+        run: >-
+          npx vitest run
+          --coverage
+          --coverage.reporter=text
+          --coverage.reporter=html
+          --coverage.reporter=lcov
+          --coverage.reporter=json-summary
+          --reporter=default
+          --reporter=junit
+          --outputFile.junit=reports/junit.xml
+
+      - name: Test summary
+        if: ${{ !cancelled() && hashFiles('reports/junit.xml') != '' }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const root = fs.readFileSync("reports/junit.xml", "utf8").match(/<testsuites[^>]*>/)[0];
+            const num = (re) => Number((root.match(re) || [])[1] || 0);
+            const line = `Tests: ${num(/\btests="(\d+)"/)} total, ${num(/\bfailures="(\d+)"/)} failed, ` +
+              `${num(/\berrors="(\d+)"/)} errors, ${num(/\bskipped="(\d+)"/)} skipped`;
+            console.log(line);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Vitest\n" + line + "\n");
+          '
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ github.sha }}
+          path: reports/
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          if-no-files-found: warn
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ github.sha }}
+          path: coverage/
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          if-no-files-found: warn
+
+  build:
+    name: Production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [static-analysis, test]
+    env:
+      # VITE_* values are baked into the bundle. Until a TEST backend exists, the placeholder is used and the
+      # artifact is a build verification only — it is NOT a deployable TEST build. The reserved .invalid TLD never
+      # resolves, so a placeholder bundle can never talk to a real backend.
+      VITE_BACKEND_API_URL: ${{ vars.TEST_BACKEND_API_URL || 'https://ci-placeholder.invalid/api' }}
+      VITE_GUEST_APP_BASE_URL: ${{ vars.TEST_WEB_URL }}
+      BUILD_KIND: ${{ vars.TEST_BACKEND_API_URL && 'ci-test-config' || 'ci-placeholder-not-deployable' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build (tsc -b && vite build)
+        run: npm run build
+
+      - name: Write build info
+        run: |
+          {
+            echo "kind=${BUILD_KIND}"
+            echo "deployable=false"
+            echo "note=CI build verification artifact. Not a deployment artifact; CD rebuilds with environment-specific VITE_* values."
+            echo "commit=${GITHUB_SHA}"
+            echo "ref=${GITHUB_REF}"
+            echo "run=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "node=$(node -v)"
+            echo "VITE_BACKEND_API_URL=${VITE_BACKEND_API_URL}"
+          } > BUILD-INFO.txt
+          cat BUILD-INFO.txt
+          printf '### Build\n- kind: `%s`\n- API URL: `%s`\n- dist size: %s\n' \
+            "$BUILD_KIND" "$VITE_BACKEND_API_URL" "$(du -sh dist | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist-${{ env.BUILD_KIND }}-${{ github.sha }}
+          path: |
+            dist/
+            BUILD-INFO.txt
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          if-no-files-found: error
+
+
+
+

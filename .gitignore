@@ -27,6 +27,8 @@ dist-ssr
 !.env.example
 
 coverage
+# CI test reports (JUnit etc.)
+reports
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
 .playwright/
