@@ -15,6 +15,7 @@ import ActionsLogPage from "../components/data-pages/actions-data/ActionsLogPage
 import MultipleLogisticsPage from "../components/data-pages/multiple-data/MultipleLogisticsPage";
 import LoginPage from "../components/auth/LoginPage";
 import RequireAuth from "../components/auth/RequireAuth";
+import WarehouseMapPage from "../components/data-pages/single-data/WarehouseMapPage";
 
 const router = createBrowserRouter([
   {
@@ -54,6 +55,15 @@ const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <SingleWarehousePage />
+          </RequireAuth>
+        ),
+        loader: singleWarehouseLoader,
+      },
+      {
+        path: "warehouse/:warehouseNumber/map",
+        element: (
+          <RequireAuth allowedRoles={["Warehouse Manager"]}>
+            <WarehouseMapPage />
           </RequireAuth>
         ),
         loader: singleWarehouseLoader,

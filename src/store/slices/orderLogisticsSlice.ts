@@ -107,12 +107,16 @@ export const logisticsSlice = createSlice({
       );
       state.refreshKey++;
     },
+    triggerLogisticsRefresh(state) {
+      state.refreshKey++;
+    },
   },
 });
 
 export const {
   setSelectedOrder,
   toggleProductExpanded,
+  triggerLogisticsRefresh,
   setPlacements,
   setShipments,
   addShipment,

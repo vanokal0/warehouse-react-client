@@ -1,0 +1,22 @@
+# Keep the Docker build context minimal and free of local secrets / machine-specific config.
+.env
+.env.*
+*.local
+node_modules
+dist
+dist-ssr
+coverage
+.git
+.idea
+.vscode
+.agent
+.agents
+.playwright
+.playwright-cli
+*.log
+ui-audit-*.png
+Dockerfile
+.dockerignore
+.railwayignore
+
+

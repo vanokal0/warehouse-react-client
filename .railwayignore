@@ -1,0 +1,16 @@
+# Excluded from `railway up` uploads (in addition to .gitignore). Never upload local env files or credentials.
+.env
+.env.*
+*.local
+node_modules/
+dist/
+coverage/
+.idea/
+.vscode/
+.agent/
+.agents/
+.playwright/
+.playwright-cli/
+*.log
+ui-audit-*.png
+

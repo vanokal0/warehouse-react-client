@@ -23,5 +23,20 @@ dist-ssr
 *.sln
 *.sw?
 .env
+.env.*
+!.env.example
 
 coverage
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+.playwright/
+ui-audit-*.png
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Local AI agent workspace (skills, reports) - never committed
+.agent/
+.agents/

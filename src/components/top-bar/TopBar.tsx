@@ -1,5 +1,5 @@
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
-import { DownloadIcon, LogOutIcon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon, LogOutIcon, MapIcon } from "lucide-react";
 import styles from "./TopBar.module.css";
 import RoundIconButton from "../buttons/RoundIconButton";
 import { logout } from "../../store/slices/authSlice";
@@ -12,6 +12,7 @@ export default function TopBar() {
   const dispatch = useDispatch();
 
   const warehouseMatch = useMatch("/warehouse/:warehouseNumber");
+  const warehouseMapMatch = useMatch("/warehouse/:warehouseNumber/map");
 
   const warehouse = useSelector(
     (state: RootState) => state.warehouse.selectedWarehouse
@@ -22,6 +23,8 @@ export default function TopBar() {
 
   if (warehouseMatch) {
     heading = `Склад #${warehouseMatch.params.warehouseNumber}`;
+  } else if (warehouseMapMatch) {
+    heading = `Карта складу #${warehouseMapMatch.params.warehouseNumber}`;
   } else {
     heading = locationToHeadingMap.get(location.pathname);
   }
@@ -61,7 +64,27 @@ export default function TopBar() {
         <h2>{heading || "Dashboard"}</h2>
 
         {warehouseMatch && user.role === "Warehouse Manager" && (
-          <RoundIconButton onClick={handleExportJson} Icon={DownloadIcon} />
+          <>
+            <RoundIconButton onClick={handleExportJson} Icon={DownloadIcon} />
+            <RoundIconButton
+              Icon={MapIcon}
+              aria-label="Редактор карти складу"
+              title="Редактор карти складу"
+              onClick={() =>
+                navigate(`/warehouse/${warehouseMatch.params.warehouseNumber}/map`)
+              }
+            />
+          </>
+        )}
+        {warehouseMapMatch && (
+          <RoundIconButton
+            Icon={ArrowLeftIcon}
+            aria-label="Повернутися до складу"
+            title="Повернутися до складу"
+            onClick={() =>
+              navigate(`/warehouse/${warehouseMapMatch.params.warehouseNumber}`)
+            }
+          />
         )}
       </div>
 
